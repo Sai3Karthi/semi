@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans,sans-serif);background:transparent;color:var(--color-text-primary,#111);overflow-x:hidden}
+#app{display:grid;grid-template-columns:1fr 340px;grid-template-rows:auto 1fr auto;gap:0;height:100vh;min-height:700px}
+#header{grid-column:1/-1;padding:12px 20px;border-bottom:0.5px solid var(--color-border-tertiary,#e0e0e0);display:flex;align-items:center;justify-content:space-between;background:var(--color-background-primary,#fff)}
+#header h1{font-size:15px;font-weight:500}
+#status-bar{display:flex;align-items:center;gap:16px;font-size:12px;color:var(--color-text-secondary,#666)}
+.status-dot{width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block}
+.status-dot.warn{background:#f59e0b}
+.status-dot.danger{background:#ef4444;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+#three-panel{position:relative;background:#0a0a14;overflow:hidden;border-right:0.5px solid var(--color-border-tertiary,#e0e0e0)}
+#three-canvas{display:block;width:100%;height:100%}
+#overlay-labels{position:absolute;top:0;left:0;pointer-events:none;width:100%;height:100%}
+.chip-label{position:absolute;font-size:11px;color:#a0c0ff;background:rgba(10,10,30,0.75);padding:3px 7px;border-radius:4px;border:0.5px solid rgba(100,150,255,0.3);white-space:nowrap}
+#degradation-badge{position:absolute;top:14px;left:14px;font-size:12px;font-weight:500;padding:5px 12px;border-radius:6px;border:0.5px solid;transition:all 0.5s}
+#heat-badge{position:absolute;top:14px;right:14px;font-size:12px;padding:5px 12px;border-radius:6px;background:rgba(10,10,30,0.8);color:#fbbf24;border:0.5px solid rgba(251,191,36,0.3)}
+#right-panel{display:flex;flex-direction:column;overflow:hidden;background:var(--color-background-primary,#fff)}
+#controls{padding:14px 16px;border-bottom:0.5px solid var(--color-border-tertiary,#e0e0e0)}
+.section-title{font-size:11px;font-weight:500;color:var(--color-text-secondary,#666);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px}
+.ctrl-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.ctrl-label{font-size:12px;color:var(--color-text-secondary,#666);min-width:90px}
+.ctrl-row input[type=range]{flex:1;height:3px}
+.ctrl-val{font-size:12px;font-weight:500;min-width:36px;text-align:right;color:var(--color-text-primary,#111)}
+#sim-buttons{display:flex;gap:8px;margin-top:12px}
+.btn{flex:1;padding:7px 0;font-size:12px;font-weight:500;border-radius:6px;border:0.5px solid var(--color-border-secondary,#ccc);background:var(--color-background-secondary,#f5f5f5);cursor:pointer;color:var(--color-text-primary,#111);transition:all .15s}
+.btn:hover{background:var(--color-background-tertiary,#eee)}
+.btn.primary{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+.btn.primary:hover{background:#1e40af}
+.btn.danger{background:#dc2626;color:#fff;border-color:#dc2626}
+.btn:active{transform:scale(.97)}
+#metrics{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:14px 16px;border-bottom:0.5px solid var(--color-border-tertiary,#e0e0e0)}
+.metric-card{background:var(--color-background-secondary,#f5f5f5);border-radius:8px;padding:10px 10px 8px;text-align:center}
+.metric-label{font-size:10px;color:var(--color-text-secondary,#666);margin-bottom:4px}
+.metric-val{font-size:20px;font-weight:500;line-height:1;transition:color .4s}
+.metric-unit{font-size:10px;color:var(--color-text-secondary,#666);margin-top:2px}
+#charts-panel{flex:1;overflow-y:auto;padding:14px 16px}
+.chart-block{margin-bottom:16px}
+.chart-title{font-size:11px;font-weight:500;color:var(--color-text-secondary,#666);margin-bottom:6px;display:flex;justify-content:space-between}
+.chart-wrap{position:relative;width:100%;height:80px}
+#ai-panel{padding:14px 16px;border-top:0.5px solid var(--color-border-tertiary,#e0e0e0);background:var(--color-background-secondary,#f5f5f5)}
+.ai-title{font-size:11px;font-weight:500;color:var(--color-text-secondary,#666);margin-bottom:8px}
+.feature-bars{display:flex;flex-direction:column;gap:4px}
+.fb-row{display:flex;align-items:center;gap:6px;font-size:11px}
+.fb-name{width:80px;color:var(--color-text-secondary,#666);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb-track{flex:1;height:6px;background:var(--color-border-tertiary,#e0e0e0);border-radius:3px;overflow:hidden}
+.fb-fill{height:100%;border-radius:3px;transition:width .4s ease}
+.fb-val{width:32px;text-align:right;color:var(--color-text-primary,#111);font-weight:500}
+#footer{grid-column:1/-1;padding:8px 20px;border-top:0.5px solid var(--color-border-tertiary,#e0e0e0);background:var(--color-background-primary,#fff);display:flex;align-items:center;gap:16px;font-size:11px;color:var(--color-text-secondary,#666)}
+.footer-tag{background:var(--color-background-secondary,#f0f0f0);padding:2px 8px;border-radius:4px;font-size:10px}
+#stage-label{font-size:12px;font-weight:500}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="header">
+    <h1>Smart Reliability Test — SiC MOSFET Embedded AI Platform</h1>
+    <div id="status-bar">
+      <span><span class="status-dot" id="status-dot"></span> <span id="status-text">Idle</span></span>
+      <span id="stage-label" style="color:#1d4ed8">Stage: Healthy</span>
+      <span>Cycle <strong id="cycle-num">0</strong></span>
+    </div>
+  </div>
+
+  <div id="three-panel">
+    <canvas id="three-canvas"></canvas>
+    <div id="overlay-labels">
+      <div class="chip-label" style="top:14%;left:8%">Gate terminal</div>
+      <div class="chip-label" style="top:14%;right:8%">Drain</div>
+      <div class="chip-label" style="bottom:22%;left:8%">Source</div>
+      <div class="chip-label" style="bottom:10%;left:50%;transform:translateX(-50%)">SiC substrate</div>
+    </div>
+    <div id="degradation-badge">● Healthy</div>
+    <div id="heat-badge">Junction T: 25°C</div>
+  </div>
+
+  <div id="right-panel">
+    <div id="controls">
+      <div class="section-title">Stress Parameters</div>
+      <div class="ctrl-row">
+        <span class="ctrl-label">Switching freq</span>
+        <input type="range" id="freq-slider" min="1" max="100" value="20" step="1">
+        <span class="ctrl-val" id="freq-val">20 kHz</span>
+      </div>
+      <div class="ctrl-row">
+        <span class="ctrl-label">Junction Temp</span>
+        <input type="range" id="temp-slider" min="25" max="200" value="50" step="1">
+        <span class="ctrl-val" id="temp-val">50 °C</span>
+      </div>
+      <div class="ctrl-row">
+        <span class="ctrl-label">Load current</span>
+        <input type="range" id="curr-slider" min="1" max="50" value="10" step="1">
+        <span class="ctrl-val" id="curr-val">10 A</span>
+      </div>
+      <div class="ctrl-row">
+        <span class="ctrl-label">Bias voltage</span>
+        <input type="range" id="volt-slider" min="200" max="1200" value="400" step="10">
+        <span class="ctrl-val" id="volt-val">400 V</span>
+      </div>
+      <div id="sim-buttons">
+        <button class="btn primary" id="run-btn" onclick="toggleSim()">▶ Run</button>
+        <button class="btn" id="step-btn" onclick="stepSim()">Step</button>
+        <button class="btn" onclick="resetSim()">Reset</button>
+        <button class="btn danger" id="stress-btn" onclick="applyMaxStress()">⚡ Max stress</button>
+      </div>
+    </div>
+
+    <div id="metrics">
+      <div class="metric-card">
+        <div class="metric-label">Health Index</div>
+        <div class="metric-val" id="m-hi" style="color:#22c55e">100</div>
+        <div class="metric-unit">%</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">RUL</div>
+        <div class="metric-val" id="m-rul">∞</div>
+        <div class="metric-unit">cycles</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Vds,on drift</div>
+        <div class="metric-val" id="m-vds">0.0</div>
+        <div class="metric-unit">mV</div>
+      </div>
+    </div>
+
+    <div id="charts-panel">
+      <div class="chart-block">
+        <div class="chart-title"><span>Health Index</span><span id="hi-live" style="color:#22c55e">100%</span></div>
+        <div class="chart-wrap"><canvas id="c-hi"></canvas></div>
+      </div>
+      <div class="chart-block">
+        <div class="chart-title"><span>Junction temperature</span><span id="t-live" style="color:#f59e0b">25°C</span></div>
+        <div class="chart-wrap"><canvas id="c-temp"></canvas></div>
+      </div>
+      <div class="chart-block">
+        <div class="chart-title"><span>Vds,on (degradation indicator)</span><span id="v-live">0.0 mV</span></div>
+        <div class="chart-wrap"><canvas id="c-vds"></canvas></div>
+      </div>
+    </div>
+
+    <div id="ai-panel">
+      <div class="ai-title">XGBoost feature importance (live)</div>
+      <div class="feature-bars" id="feat-bars"></div>
+    </div>
+  </div>
+
+  <div id="footer">
+    <span class="footer-tag">XGBoost RUL</span>
+    <span class="footer-tag">ESP32 / Raspberry Pi Edge</span>
+    <span class="footer-tag">PSG-IIC</span>
+    <span style="margin-left:auto">Dataset: synthetic SiC degradation, 1000 cycles</span>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+// === SYNTHETIC DATASET (1000 cycles of SiC degradation) ===
+function genDataset() {
+  const N = 1000;
+  const rows = [];
+  for (let i = 0; i < N; i++) {
+    const age = i / N;
+    const noise = () => (Math.random() - 0.5) * 0.04;
+    const vdsOn = 2.1 + age * 1.8 + noise() + (age > 0.7 ? (age - 0.7) * 3 : 0);
+    const rOn = 80 + age * 55 + noise() * 20 + (age > 0.75 ? (age - 0.75) * 120 : 0);
+    const tJunction = 25 + age * 120 + noise() * 10;
+    const vth = 3.2 - age * 0.9 + noise() * 0.1;
+    const swLoss = 0.5 + age * 2.1 + noise() * 0.2;
+    const thermCycles = Math.floor(i * 0.8);
+    const hi = Math.max(0, 1 - age * 1.05 + noise() * 0.05);
+    const rul = Math.max(0, N - i + Math.round(noise() * 20));
+    rows.push({ vdsOn, rOn, tJunction, vth, swLoss, thermCycles, hi, rul, cycle: i });
+  }
+  return rows;
+}
+const DATASET = genDataset();
+
+// === SIMPLE XGBOOST SURROGATE (piecewise regression trees) ===
+function predictXGB(features) {
+  const { vdsOn, rOn, tJunction, vth, swLoss, thermCycles } = features;
+  // Feature importance weights (calibrated on synthetic data)
+  const w = { vdsOn: 0.32, rOn: 0.24, tJunction: 0.18, vth: 0.14, swLoss: 0.08, thermCycles: 0.04 };
+  // Normalized damage score
+  const dmg = (
+    w.vdsOn   * Math.min(1, Math.max(0, (vdsOn - 2.1) / 3.8)) +
+    w.rOn     * Math.min(1, Math.max(0, (rOn - 80) / 175)) +
+    w.tJunction * Math.min(1, Math.max(0, (tJunction - 25) / 175)) +
+    w.vth     * Math.min(1, Math.max(0, (3.2 - vth) / 0.9)) +
+    w.swLoss  * Math.min(1, Math.max(0, (swLoss - 0.5) / 2.6)) +
+    w.thermCycles * Math.min(1, Math.max(0, thermCycles / 800))
+  );
+  const hi = Math.max(0, Math.min(1, 1 - dmg * 1.05));
+  const rul = Math.round(hi * 1000);
+  return { hi, rul, dmg, importance: w };
+}
+
+// === STATE ===
+let state = {
+  running: false,
+  cycle: 0,
+  maxCycles: 1000,
+  freq: 20, temp: 50, curr: 10, volt: 400,
+  vdsOn: 2.1, rOn: 80, tJunction: 25, vth: 3.2, swLoss: 0.5, thermCycles: 0,
+  hi: 1.0, rul: 1000,
+  hiHistory: [], tHistory: [], vHistory: [],
+  maxHistory: 80,
+  simInterval: null
+};
+
+// === THREE.JS SETUP ===
+const canvas3 = document.getElementById('three-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas: canvas3, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0a14);
+scene.fog = new THREE.Fog(0x0a0a14, 12, 28);
+
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+camera.position.set(5, 4, 6);
+camera.lookAt(0, 0.5, 0);
+
+// Lighting
+const ambient = new THREE.AmbientLight(0x223366, 0.7);
+scene.add(ambient);
+const sunLight = new THREE.DirectionalLight(0x8899cc, 1.2);
+sunLight.position.set(5, 8, 6);
+sunLight.castShadow = true;
+scene.add(sunLight);
+const heatLight = new THREE.PointLight(0xff4400, 0, 4);
+heatLight.position.set(0, 1.5, 0);
+scene.add(heatLight);
+const blueLight = new THREE.PointLight(0x3366ff, 0.6, 6);
+blueLight.position.set(-3, 3, -2);
+scene.add(blueLight);
+
+// Materials
+const subsMat = new THREE.MeshStandardMaterial({ color: 0x1a1a2e, roughness: 0.3, metalness: 0.7 });
+const gateMat = new THREE.MeshStandardMaterial({ color: 0x4466aa, roughness: 0.2, metalness: 0.9 });
+const metalMat = new THREE.MeshStandardMaterial({ color: 0x778899, roughness: 0.15, metalness: 0.95 });
+const oxMat   = new THREE.MeshStandardMaterial({ color: 0x334477, roughness: 0.5, metalness: 0.1, transparent: true, opacity: 0.85 });
+const bondMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.1, metalness: 1.0 });
+const crackMat = new THREE.MeshStandardMaterial({ color: 0x220000, roughness: 1.0, metalness: 0.0 });
+const heatMapMat = new THREE.MeshStandardMaterial({ color: 0x0044ff, roughness: 0.4, metalness: 0.2, transparent: true, opacity: 0.18 });
+
+// Build chip geometry
+const chipGroup = new THREE.Group();
+
+// Substrate
+const subGeo = new THREE.BoxGeometry(3, 0.18, 2.2);
+const substrate = new THREE.Mesh(subGeo, subsMat);
+substrate.position.set(0, 0, 0);
+substrate.castShadow = true;
+substrate.receiveShadow = true;
+chipGroup.add(substrate);
+
+// Gate oxide
+const oxGeo = new THREE.BoxGeometry(1.2, 0.06, 1.0);
+const gateOx = new THREE.Mesh(oxGeo, oxMat);
+gateOx.position.set(0, 0.12, 0);
+chipGroup.add(gateOx);
+
+// Gate electrode
+const gateGeo = new THREE.BoxGeometry(1.0, 0.14, 0.8);
+const gateEl = new THREE.Mesh(gateGeo, gateMat);
+gateEl.position.set(0, 0.19, 0);
+chipGroup.add(gateEl);
+
+// Source/drain contacts
+[-1.1, 1.1].forEach((xp, i) => {
+  const cGeo = new THREE.BoxGeometry(0.7, 0.1, 1.4);
+  const cont = new THREE.Mesh(cGeo, metalMat);
+  cont.position.set(xp, 0.14, 0);
+  chipGroup.add(cont);
+});
+
+// Bond wires
+function addWire(sx, sz, ex, ez, color) {
+  const pts = [];
+  for (let t = 0; t <= 20; t++) {
+    const f = t / 20;
+    pts.push(new THREE.Vector3(
+      sx + (ex - sx) * f,
+      0.35 + Math.sin(f * Math.PI) * 0.6,
+      sz + (ez - sz) * f
+    ));
+  }
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const tGeo = new THREE.TubeGeometry(curve, 20, 0.025, 6, false);
+  const wire = new THREE.Mesh(tGeo, new THREE.MeshStandardMaterial({ color: color || 0xd4af37, metalness: 1, roughness: 0.1 }));
+  chipGroup.add(wire);
+  return wire;
+}
+addWire(-1.1, 0, -2.4, 0.7);
+addWire(-1.1, 0, -2.4, -0.7);
+addWire(0, 0, 0, 1.5);
+addWire(1.1, 0, 2.4, 0);
+
+// Heatmap overlay plane
+const hmGeo = new THREE.BoxGeometry(3.1, 0.01, 2.3);
+const heatOverlay = new THREE.Mesh(hmGeo, heatMapMat);
+heatOverlay.position.set(0, 0.1, 0);
+chipGroup.add(heatOverlay);
+
+// Crack meshes (hidden initially)
+const cracks = [];
+for (let i = 0; i < 5; i++) {
+  const cx = (Math.random() - 0.5) * 2.4;
+  const cz = (Math.random() - 0.5) * 1.8;
+  const cLen = 0.1 + Math.random() * 0.35;
+  const crackGeo = new THREE.BoxGeometry(cLen, 0.025, 0.015 + Math.random() * 0.01);
+  const crack = new THREE.Mesh(crackGeo, crackMat);
+  crack.position.set(cx, 0.095, cz);
+  crack.rotation.y = Math.random() * Math.PI;
+  crack.visible = false;
+  cracks.push(crack);
+  chipGroup.add(crack);
+}
+
+// Particle system for thermal electrons
+const partCount = 80;
+const partGeo = new THREE.BufferGeometry();
+const partPos = new Float32Array(partCount * 3);
+const partPhase = new Float32Array(partCount);
+for (let i = 0; i < partCount; i++) {
+  partPos[i*3]   = (Math.random() - 0.5) * 2.8;
+  partPos[i*3+1] = 0.25 + Math.random() * 0.5;
+  partPos[i*3+2] = (Math.random() - 0.5) * 2.0;
+  partPhase[i] = Math.random() * Math.PI * 2;
+}
+partGeo.setAttribute('position', new THREE.BufferAttribute(partPos, 3));
+const partMat = new THREE.PointsMaterial({ color: 0x44aaff, size: 0.04, transparent: true, opacity: 0.8, sizeAttenuation: true });
+const particles = new THREE.Points(partGeo, partMat);
+chipGroup.add(particles);
+
+// Ground plane
+const gndGeo = new THREE.PlaneGeometry(14, 14);
+const gndMat = new THREE.MeshStandardMaterial({ color: 0x0d0d1a, roughness: 0.9 });
+const ground = new THREE.Mesh(gndGeo, gndMat);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.22;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Grid lines
+const grid = new THREE.GridHelper(14, 28, 0x112244, 0x0a1a33);
+grid.position.y = -0.21;
+scene.add(grid);
+
+chipGroup.position.set(0, 0.1, 0);
+scene.add(chipGroup);
+
+// Orbit camera
+let isDragging = false, lastMouse = { x: 0, y: 0 };
+let camTheta = 0.9, camPhi = 0.65, camDist = 9;
+canvas3.addEventListener('mousedown', e => { isDragging = true; lastMouse = { x: e.clientX, y: e.clientY }; });
+canvas3.addEventListener('mousemove', e => {
+  if (!isDragging) return;
+  camTheta -= (e.clientX - lastMouse.x) * 0.006;
+  camPhi = Math.max(0.1, Math.min(1.3, camPhi - (e.clientY - lastMouse.y) * 0.006));
+  lastMouse = { x: e.clientX, y: e.clientY };
+});
+canvas3.addEventListener('mouseup', () => isDragging = false);
+canvas3.addEventListener('wheel', e => { camDist = Math.max(4, Math.min(16, camDist + e.deltaY * 0.01)); });
+
+function updateCamera() {
+  camera.position.set(
+    camDist * Math.sin(camTheta) * Math.cos(camPhi),
+    camDist * Math.sin(camPhi),
+    camDist * Math.cos(camTheta) * Math.cos(camPhi)
+  );
+  camera.lookAt(0, 0.4, 0);
+}
+
+function resizeRenderer() {
+  const p = canvas3.parentElement;
+  const W = p.clientWidth, H = p.clientHeight;
+  renderer.setSize(W, H, false);
+  camera.aspect = W / H;
+  camera.updateProjectionMatrix();
+}
+resizeRenderer();
+window.addEventListener('resize', resizeRenderer);
+
+// === CHART.JS SETUP ===
+const chartDefaults = {
+  responsive: true,
+  maintainAspectRatio: false,
+  animation: false,
+  plugins: { legend: { display: false } },
+  scales: {
+    x: { display: false },
+    y: { display: true, ticks: { font: { size: 9 }, maxTicksLimit: 3, color: '#888' }, grid: { color: '#e8e8e8' }, border: { display: false } }
+  },
+  elements: { point: { radius: 0 }, line: { tension: 0.35 } }
+};
+
+const chartHI = new Chart(document.getElementById('c-hi'), {
+  type: 'line',
+  data: { labels: [], datasets: [{ data: [], borderColor: '#22c55e', borderWidth: 1.5, fill: { target: 'origin', above: 'rgba(34,197,94,0.07)' } }] },
+  options: { ...JSON.parse(JSON.stringify(chartDefaults)), scales: { x: { display: false }, y: { min: 0, max: 100, ticks: { font: { size: 9 }, maxTicksLimit: 3, color: '#888' }, grid: { color: '#e8e8e8' }, border: { display: false } } } }
+});
+const chartTemp = new Chart(document.getElementById('c-temp'), {
+  type: 'line',
+  data: { labels: [], datasets: [{ data: [], borderColor: '#f59e0b', borderWidth: 1.5, fill: { target: 'origin', above: 'rgba(245,158,11,0.07)' } }] },
+  options: { ...JSON.parse(JSON.stringify(chartDefaults)), scales: { x: { display: false }, y: { min: 20, max: 210, ticks: { font: { size: 9 }, maxTicksLimit: 3, color: '#888' }, grid: { color: '#e8e8e8' }, border: { display: false } } } }
+});
+const chartVds = new Chart(document.getElementById('c-vds'), {
+  type: 'line',
+  data: { labels: [], datasets: [{ data: [], borderColor: '#8b5cf6', borderWidth: 1.5, fill: { target: 'origin', above: 'rgba(139,92,246,0.07)' } }] },
+  options: { ...JSON.parse(JSON.stringify(chartDefaults)), scales: { x: { display: false }, y: { min: 0, max: 500, ticks: { font: { size: 9 }, maxTicksLimit: 3, color: '#888' }, grid: { color: '#e8e8e8' }, border: { display: false } } } }
+});
+
+// Feature bars
+const featureNames = ['Vds,on', 'R_on drift', 'Temperature', 'Vth shift', 'SW loss', 'Therm cycles'];
+const featureColors = ['#8b5cf6','#3b82f6','#f59e0b','#ef4444','#10b981','#6366f1'];
+const featureBarDiv = document.getElementById('feat-bars');
+featureBarDiv.innerHTML = featureNames.map((n, i) => `
+  <div class="fb-row">
+    <span class="fb-name">${n}</span>
+    <div class="fb-track"><div class="fb-fill" id="fb${i}" style="background:${featureColors[i]};width:0%"></div></div>
+    <span class="fb-val" id="fv${i}">0</span>
+  </div>`).join('');
+
+// === SIMULATION CORE ===
+function getStressParams() {
+  return {
+    freq:  parseFloat(document.getElementById('freq-slider').value),
+    temp:  parseFloat(document.getElementById('temp-slider').value),
+    curr:  parseFloat(document.getElementById('curr-slider').value),
+    volt:  parseFloat(document.getElementById('volt-slider').value),
+  };
+}
+
+function computeDegradationStep(s, params) {
+  const { freq, temp, curr, volt } = params;
+  // Accelerated aging: higher stress → faster degradation
+  const stressFactor = (freq / 50) * 0.4 + (temp / 150) * 0.35 + (curr / 30) * 0.15 + (volt / 800) * 0.1;
+  const noise = () => (Math.random() - 0.5) * 0.015;
+
+  const baseAge = s.cycle / s.maxCycles;
+  const accel = 1 + stressFactor * 2.5;
+  const effectiveAge = Math.min(1, baseAge * accel);
+
+  s.vdsOn   = Math.max(2.1, 2.1 + effectiveAge * 1.9 + noise() * 0.1 + (effectiveAge > 0.65 ? (effectiveAge - 0.65) * 3.2 : 0));
+  s.rOn     = Math.max(80, 80 + effectiveAge * 60 + noise() * 8 + (effectiveAge > 0.70 ? (effectiveAge - 0.70) * 140 : 0));
+  s.tJunction = Math.max(25, temp + effectiveAge * 80 + noise() * 5 + (freq / 100) * 15 + (curr / 50) * 20);
+  s.vth     = Math.max(0.5, 3.2 - effectiveAge * 0.95 + noise() * 0.08);
+  s.swLoss  = Math.max(0.5, 0.5 + effectiveAge * 2.2 + (freq / 100) * 0.8 + noise() * 0.1);
+  s.thermCycles = Math.floor(s.cycle * 0.7 * stressFactor);
+
+  const features = { vdsOn: s.vdsOn, rOn: s.rOn, tJunction: s.tJunction, vth: s.vth, swLoss: s.swLoss, thermCycles: s.thermCycles };
+  const pred = predictXGB(features);
+  s.hi  = pred.hi;
+  s.rul = pred.rul;
+  return { features, pred };
+}
+
+function degradationStage(hi) {
+  if (hi > 0.80) return { label: '● Healthy',     color: '#22c55e', bg: 'rgba(10,10,30,0.85)', border: 'rgba(34,197,94,0.4)', stageText: 'Stage: Healthy', stageColor: '#22c55e' };
+  if (hi > 0.55) return { label: '● Early wear',  color: '#84cc16', bg: 'rgba(10,10,30,0.85)', border: 'rgba(132,204,22,0.4)', stageText: 'Stage: Early wear', stageColor: '#84cc16' };
+  if (hi > 0.35) return { label: '▲ Degrading',   color: '#f59e0b', bg: 'rgba(10,10,30,0.85)', border: 'rgba(245,158,11,0.4)', stageText: 'Stage: Degrading', stageColor: '#f59e0b' };
+  if (hi > 0.15) return { label: '▲ Critical',    color: '#ef4444', bg: 'rgba(10,10,30,0.85)', border: 'rgba(239,68,68,0.5)', stageText: 'Stage: Critical!', stageColor: '#ef4444' };
+  return           { label: '✕ Near failure', color: '#dc2626', bg: 'rgba(30,0,0,0.9)',   border: 'rgba(220,38,38,0.7)', stageText: 'Stage: Near failure', stageColor: '#dc2626' };
+}
+
+function updateUI(features, pred) {
+  const hi100 = Math.round(pred.hi * 100);
+  const vdsDrift = Math.round((features.vdsOn - 2.1) * 100);
+  const stage = degradationStage(pred.hi);
+
+  // Metrics
+  const hiEl = document.getElementById('m-hi');
+  hiEl.textContent = hi100;
+  hiEl.style.color = stage.color;
+  document.getElementById('m-rul').textContent = pred.rul < 50 ? pred.rul : (pred.rul > 999 ? '∞' : pred.rul);
+  document.getElementById('m-vds').textContent = vdsDrift.toFixed(1);
+
+  // Stage badge
+  const badge = document.getElementById('degradation-badge');
+  badge.textContent = stage.label;
+  badge.style.color = stage.color;
+  badge.style.background = stage.bg;
+  badge.style.borderColor = stage.border;
+
+  // Heat badge
+  document.getElementById('heat-badge').textContent = `Junction T: ${Math.round(features.tJunction)}°C`;
+
+  // Status dot
+  const dot = document.getElementById('status-dot');
+  dot.className = 'status-dot' + (pred.hi < 0.35 ? ' danger' : pred.hi < 0.65 ? ' warn' : '');
+
+  document.getElementById('status-text').textContent = state.running ? 'Running' : 'Paused';
+  document.getElementById('stage-label').textContent = stage.stageText;
+  document.getElementById('stage-label').style.color = stage.stageColor;
+  document.getElementById('cycle-num').textContent = state.cycle;
+
+  // Charts
+  const lbl = state.cycle.toString();
+  function pushChart(chart, val, max) {
+    chart.data.labels.push(lbl);
+    chart.data.datasets[0].data.push(val);
+    if (chart.data.labels.length > state.maxHistory) {
+      chart.data.labels.shift();
+      chart.data.datasets[0].data.shift();
+    }
+    chart.update('none');
+  }
+  pushChart(chartHI,   hi100, 100);
+  pushChart(chartTemp, Math.round(features.tJunction), 210);
+  pushChart(chartVds,  vdsDrift, 500);
+
+  document.getElementById('hi-live').textContent = hi100 + '%';
+  document.getElementById('hi-live').style.color = stage.color;
+  document.getElementById('t-live').textContent  = Math.round(features.tJunction) + '°C';
+  document.getElementById('v-live').textContent  = vdsDrift.toFixed(1) + ' mV';
+
+  // Feature importance bars
+  const imp = pred.importance;
+  const impArr = [imp.vdsOn, imp.rOn, imp.tJunction, imp.vth, imp.swLoss, imp.thermCycles];
+  const maxImp = Math.max(...impArr);
+  impArr.forEach((v, i) => {
+    document.getElementById('fb' + i).style.width = Math.round((v / 0.35) * 100) + '%';
+    document.getElementById('fv' + i).textContent = (v * 100).toFixed(0) + '%';
+  });
+}
+
+// === 3D VISUAL UPDATES ===
+function update3D(hi, tJunction) {
+  const heatT = Math.max(0, Math.min(1, (tJunction - 25) / 175));
+  const damage = 1 - hi;
+
+  // Heat color: blue(cool) → orange → red(hot)
+  const r = Math.min(1, heatT * 2);
+  const g = Math.max(0, 0.5 - Math.abs(heatT - 0.5));
+  const b = Math.max(0, 1 - heatT * 2.5);
+  heatMapMat.color.setRGB(r, g, b);
+  heatMapMat.opacity = 0.1 + heatT * 0.35;
+
+  // Substrate color darkens with damage
+  subsMat.color.setRGB(0.1 + damage * 0.15, 0.1 - damage * 0.05, 0.18 - damage * 0.12);
+
+  // Heat light intensity
+  heatLight.intensity = heatT * 2.0;
+  heatLight.color.setRGB(1, 0.3 - heatT * 0.2, 0);
+
+  // Gate oxide discoloration
+  oxMat.color.setRGB(0.2 + damage * 0.5, 0.27 + damage * 0.1, 0.47 - damage * 0.3);
+  oxMat.opacity = 0.85 - damage * 0.25;
+
+  // Show cracks at damage thresholds
+  cracks.forEach((c, i) => { c.visible = damage > 0.3 + i * 0.12; });
+
+  // Particle color / speed
+  partMat.color.setRGB(0.1 + heatT * 0.9, 0.3 + heatT * 0.3, 1 - heatT * 0.8);
+  partMat.size = 0.03 + heatT * 0.04;
+}
+
+// === ANIMATION LOOP ===
+let animTime = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  animTime += 0.016;
+
+  // Particle animation
+  const pos = particles.geometry.attributes.position.array;
+  const heatT = Math.max(0, Math.min(1, (state.tJunction - 25) / 175));
+  const speed = 0.3 + heatT * 1.2;
+  for (let i = 0; i < partCount; i++) {
+    partPhase[i] += speed * 0.016;
+    pos[i*3]   += Math.sin(partPhase[i] * 1.3 + i) * 0.003 * speed;
+    pos[i*3+1] += 0.002 * speed;
+    pos[i*3+2] += Math.cos(partPhase[i] * 0.9 + i) * 0.002 * speed;
+    if (pos[i*3+1] > 1.2) { pos[i*3+1] = 0.05; pos[i*3] = (Math.random()-0.5)*2.8; pos[i*3+2] = (Math.random()-0.5)*2.0; }
+    if (Math.abs(pos[i*3]) > 1.5) pos[i*3] *= -0.95;
+    if (Math.abs(pos[i*3+2]) > 1.1) pos[i*3+2] *= -0.95;
+  }
+  particles.geometry.attributes.position.needsUpdate = true;
+  particles.material.opacity = 0.3 + heatT * 0.6;
+
+  // Chip oscillation
+  chipGroup.rotation.y = Math.sin(animTime * 0.15) * 0.04;
+  chipGroup.position.y = 0.1 + Math.sin(animTime * 0.3) * 0.005;
+
+  updateCamera();
+  renderer.render(scene, camera);
+}
+animate();
+
+// === SIM STEP ===
+function simStep() {
+  if (state.cycle >= state.maxCycles || state.hi <= 0.02) {
+    stopSim();
+    return;
+  }
+  state.cycle++;
+  const params = getStressParams();
+  const { features, pred } = computeDegradationStep(state, params);
+  state.tJunction = features.tJunction;
+  updateUI(features, pred);
+  update3D(pred.hi, features.tJunction);
+}
+
+function toggleSim() {
+  if (state.running) stopSim();
+  else startSim();
+}
+function startSim() {
+  state.running = true;
+  document.getElementById('run-btn').textContent = '⏸ Pause';
+  state.simInterval = setInterval(simStep, 80);
+}
+function stopSim() {
+  state.running = false;
+  clearInterval(state.simInterval);
+  document.getElementById('run-btn').textContent = '▶ Run';
+  document.getElementById('status-text').textContent = 'Paused';
+}
+function stepSim() {
+  if (state.running) stopSim();
+  simStep();
+}
+function resetSim() {
+  stopSim();
+  state.cycle = 0;
+  state.hi = 1.0; state.rul = 1000;
+  state.vdsOn = 2.1; state.rOn = 80; state.tJunction = 25; state.vth = 3.2; state.swLoss = 0.5; state.thermCycles = 0;
+  [chartHI, chartTemp, chartVds].forEach(c => { c.data.labels = []; c.data.datasets[0].data = []; c.update('none'); });
+  document.getElementById('freq-slider').value = 20;
+  document.getElementById('temp-slider').value = 50;
+  document.getElementById('curr-slider').value = 10;
+  document.getElementById('volt-slider').value = 400;
+  updateSliderLabels();
+  update3D(1.0, 25);
+  const features = { vdsOn: 2.1, rOn: 80, tJunction: 25, vth: 3.2, swLoss: 0.5, thermCycles: 0 };
+  updateUI(features, { hi: 1, rul: 1000, importance: { vdsOn: 0.32, rOn: 0.24, tJunction: 0.18, vth: 0.14, swLoss: 0.08, thermCycles: 0.04 } });
+  cracks.forEach(c => c.visible = false);
+}
+function applyMaxStress() {
+  document.getElementById('freq-slider').value = 100;
+  document.getElementById('temp-slider').value = 200;
+  document.getElementById('curr-slider').value = 50;
+  document.getElementById('volt-slider').value = 1200;
+  updateSliderLabels();
+  if (!state.running) startSim();
+}
+
+// Slider live labels
+function updateSliderLabels() {
+  document.getElementById('freq-val').textContent = document.getElementById('freq-slider').value + ' kHz';
+  document.getElementById('temp-val').textContent = document.getElementById('temp-slider').value + ' °C';
+  document.getElementById('curr-val').textContent = document.getElementById('curr-slider').value + ' A';
+  document.getElementById('volt-val').textContent = document.getElementById('volt-slider').value + ' V';
+}
+['freq','temp','curr','volt'].forEach(id => {
+  document.getElementById(id+'-slider').addEventListener('input', updateSliderLabels);
+});
+
+// Init
+update3D(1.0, 25);
+const initFeatures = { vdsOn: 2.1, rOn: 80, tJunction: 25, vth: 3.2, swLoss: 0.5, thermCycles: 0 };
+updateUI(initFeatures, { hi: 1, rul: 1000, importance: { vdsOn: 0.32, rOn: 0.24, tJunction: 0.18, vth: 0.14, swLoss: 0.08, thermCycles: 0.04 } });
+</script>
+</body>
+</html>

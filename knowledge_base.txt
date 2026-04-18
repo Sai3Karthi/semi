@@ -1,0 +1,79 @@
+# SiC RUL Simulation - Project Knowledge Base
+
+## Overview
+This project is a **Digital Twin Simulation** for predicting the **Remaining Useful Life (RUL)** of Silicon Carbide (SiC) Power MOSFETs. It combines a real-time front-end UI with a heavy, physics-based backend that uses Machine Learning (XGBoost) and empirical stress physics to simulate chip degradation under varying electrical and thermal loads.
+
+---
+
+## Architecture & Tech Stack
+
+### Frontend (User Interface & Control)
+- **Technologies:** HTML5, CSS3, Vanilla JavaScript, Chart.js (for real-time plotting), Three.js (for the 3D chip visualization).
+- **Core Loop:** The simulation runs an asynchronous `setInterval` loop in `scripts.js` (`simStep()`), which operates at an 80ms tick rate. 
+- **Modes:**
+  - **Manual Mode:** The user manually adjusts sliders (Frequency, Temperature, Current, Voltage) to stress the virtual chip.
+  - **AI Smart Test Mode:** The simulation overrides user inputs with an automated, pre-defined stress profile representing JEDEC AQG324 standard automotive qualification tests. It cycles through Burn-in, Thermal Cycling, Voltage Sweeps, and Avalanche scenarios.
+
+### Backend (Physics & Machine Learning Engine)
+- **Technologies:** Python, FastAPI, XGBoost, Pandas.
+- **Role:** Handles the complex state calculations for how much the SiC MOSFET degrades during every cycle based on the stress parameters sent by the frontend.
+- **Endpoints:**
+  - `POST /api/degrade`: Computes the physical degradation steps (how much `Vds,on`, `R_on`, `Vth`, etc., shift in one cycle).
+  - `POST /api/predict`: Runs the current chip state through pre-trained XGBoost models to output a Health Index (`HI`) percentage and an Estimated Remaining Useful Life (`RUL`).
+
+---
+
+## The Physics of Failure (Backend Math)
+
+The backend (`main.py`) relies on standard reliability engineering models to simulate degradation. When the frontend sends the current stress parameters (Temp, Freq, Voltage, Current), the backend computes the degradation using these models:
+
+### 1. Arrhenius Equation (Temperature-Dependent Degradation)
+The Arrhenius equation models how failure rates accelerate exponentially with temperature.
+- **Formula Used:** `AF = exp((E_a / k) * (1/T_ref - 1/T_op))`
+  - `E_a`: Activation Energy (configured to ~0.8 eV for SiC gate oxide drift).
+  - `k`: Boltzmann constant.
+  - `T_ref`, `T_op`: Reference Temperature (25°C) vs. Operating Temperature.
+- **Effect:** Higher temperatures drastically accelerate the shift in Threshold Voltage (`Vth`) and increase Switching Losses (`E_sw`).
+
+### 2. Coffin-Manson Model (Thermal Cycling Fatigue)
+This models mechanical fatigue, specifically wirebond liftoff or solder degradation due to repeated heating and cooling.
+- **Formula Used:** `N_f ∝ (ΔT)^(-q)`
+  - `ΔT`: Temperature swing (Operating Temp - Base Temp).
+  - `q`: Empirical fatigue exponent (set to ~2.5 for SiC packages).
+- **Effect:** Drives the increases in On-State Resistance (`R_ds(on)`) and On-State Drain-Source Voltage (`Vds,on`). As the wirebonds crack or metallization reconstructs, resistance goes up.
+
+### 3. Conduction Losses & Junction Temperature
+The backend calculates the internal Junction Temperature (`T_junction`) dynamically based on $P = I^2 \times R$. 
+As `R_ds(on)` degrades and increases over time, the chip generates more heat for the same current, creating a positive feedback loop (thermal runaway) that accelerates death near the end of life.
+
+### 4. Noise Injection (Realism)
+Gaussian noise `random.gauss()` is injected into every parameter step. This simulates sensor noise, EMI (Electromagnetic Interference), and the inherent microscopic unpredictability of material degradation.
+
+---
+
+## Core Features & Implementations
+
+### 1. The Async Lock (`isComputing`)
+In `scripts.js`, the `simStep()` function is triggered every 80ms. Because it makes HTTP `fetch` requests to the Python backend, network lag could cause multiple steps to overlap, desyncing the math. 
+**Solution:** A mutex lock (`isComputing`) is checked at the start of `simStep()` and released in a `finally` block at the end. If a step takes 120ms, the next 80ms tick simply aborts, ensuring the timeline stays linear.
+
+### 2. Digital-to-Physical Sync Target (Passive Auto-Stop)
+Users can test physical chips on a bench, measure their `Vds,on` drift (e.g., increased by 20mV), and input that into the UI's **Hardware Sync Target** box `#sync-vds`. 
+**Implementation:** In `simStep()`, after updating the chip's features, it calculates the simulated drift `(features.vdsOn - 2.1) * 1000` (in mV). If the simulated drift exceeds the `#sync-vds` input, it calls `stopSim()`, pauses the test, and alerts the user with the exact RUL at that state.
+
+### 3. Visualizations
+- **Chart.js:** Three real-time charts plot Health Index (HI%), Junction Temperature (°C), and Vds,on Drift (mV). Data arrays act as FIFO queues, pushing new data and `shift()`ing old data to create a scrolling effect.
+- **Three.js (Digital Twin):** A 3D model of a MOSFET is rendered. Its color dynamically shifts from Green (Healthy) -> Yellow -> Red -> Black based on the `HI` output from the XGBoost model. Its wireframe pulses based on Junction Temperature.
+
+### 4. Machine Learning Inference (`XGBoost`)
+The system uses `xgboost` regressor models (`xgb_hi_model.json`, `xgb_rul_model.json`). These models were trained on datasets (like the NASA Ames Prognostics Data Repository for IGBTs mapped to SiC characteristics). 
+When `POST /api/predict` is called, it feeds the array `[vdsOn, rOn, tJunction, vth, swLoss, thermCycles]` into the model to return the non-linear HI and RUL predictions, providing accurate prognostic mapping that simple linear math cannot achieve.
+
+---
+
+## Common Gotchas & Troubleshooting
+
+1. **VENV Requirement (Backend):** XGBoost is installed in a virtual environment (`.venv`). Running the backend globally without the `.venv` will result in a `ModuleNotFoundError: xgboost`. Always launch via `.\.venv\Scripts\python.exe backend/main.py`.
+2. **Socket Error 10048:** If the backend fails to start with `[WinError 10048] Only one usage of each socket address`, the FastAPI server on port 8000 is already running in the background.
+3. **Runaway Math:** The degradation equations originally added total lifecycle wear onto the chip *every cycle*, causing `mV` to spike to 11,000+. This was fixed by ensuring the `_step` logic calculates only the *differential* wear for that specific 80ms tick.
+4. **UI Frozen State:** If the interface fails to start upon clicking "Run", it usually means the `isComputing` lock got permanently stuck `true` due to a swallowed error in the `fetch` block, or `state.running` was not correctly toggled. Checking console logs and the `try...finally` block in `simStep()` is the first debugging step.

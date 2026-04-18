@@ -1,0 +1,336 @@
+Institution’s Innovation Council
+PSG College of Technology
+Smart Reliability Test
+Embedded AI Platform for Real -Time Remaining Useful Life Prediction of 
+WideBand Gap Power Semiconductors (SiC)
+TEAM MEMBERS                               
+NISHANTH. B -23E136   
+RAVI PRAVIN. G -23E145          
+MADHUMITHA. C -24E405       
+ELANCHEZHIAN. R -23U212
+SAI KARTHI BALAJI. G -23N243ABSTRACT
+Wide bandgap power semiconductor devices (SiC) arewidely used inelectric vehicles and high-
+efficiency power converters due totheir high temperature capability and fast switching performance .
+However, continuous electrical and thermal stress causes gradual degradation and unpredictable failure .
+Traditional reliability testing requires long-duration experiments andexpensive laboratory equipment, andit
+cannot provide real-time health information ofaspecific device .
+This project proposes acompact embedded reliability evaluation system forreal-time monitoring and
+remaining useful life(RUL) prediction ofawide bandgap power semiconductor (SiC) .The system applies
+controlled switching stress andmeasures keydegradation indicators such aselectrical behavior, temperature
+variation, andoperating stress .Theextracted features areprocessed togenerate ahealth index andanalyzed
+using anXGBoost machine learning model topredict device lifetime .
+Anadaptive stress controller adjusts theapplied stress based onpredicted health, forming aclosed -loop
+reliability assessment platform .The proposed system reduces testing time andenables practical predictive
+maintenance formodern power electronic applications .
+INDUSTRIAL PROBLEMS 
+Problem 1: Reliability Concern in WBG 
+Devices
+● Reliability of wide bandgap power devices is a major 
+concern in industry and academia.
+● SiC MOSFETs operate at high temperature and high 
+voltage, causing inevitable degradation.
+● Failure mechanisms such as dielectric degradation and 
+fatigue affect long -term operation.
+● Real-time life prediction systems are required
+Problem 2: Slow Testing Methods
+● Conventional testing is slow and expensive
+● Long -duration accelerated life testing.
+● Requires laboratory infrastructure.
+●Provides only statistical lifetime estimates.
+Problem 3: Unexpected Field Failures
+● No early warning indicators
+● Sudden inverter or converter shutdown
+● Difficult maintenance planning
+Problem 4: Lack of Embedded Monitoring
+● No real -time health assessment.
+● Dependence on offline analysis.
+● No remaining useful life prediction during operation.
+Problem 5: Harsh Operating Stress
+● Thermal cycling.
+● Electrical switching stress.
+● Material aging and parameter drift.PROPOSED SOLUTION
+1. Reliability Concern in WBG Devices
+● Develop an embedded monitoring platform for SiC.
+● Continuously measure thecon -state voltage, temperature 
+rise, and operating stress.
+● Generate a real -time device health index based on measured 
+parameters.
+● Predict remaining useful life (RUL) using a machine 
+learning model (XGBoost).
+● Provide early warning before failure.
+2. Slow Testing Methods
+● Apply controlled switching stress instead of long testing.
+● Observe degradation trend quickly.
+● Use embedded sensing instead of lab equipment.
+● Estimate lifetime without waiting for actual failure.
+3. Unexpected Field Failures
+● Detect early degradation signs.
+● Predict remaining useful life (RUL).
+● Provide warning before shutdown.
+4. Lack of Embedded Monitoring
+● Develop compact embedded monitoring system.
+● Measure data in real time.
+● Use ML model (XGBoost) for prediction.
+● Avoid offline manual analysis.
+5. Harsh Operating Stress
+● Apply controlled switching stress for testing.
+● Track parameter drift using a health index.
+● Predict remaining useful life before severe degradation.LITERATURE REVIEW
+1. Lifetime Prediction ofSiC MOSFET byLSTM Based onIGWO Algorithm (Peng Dai, Junyi Bao, Zheng Gong, Mingcheng
+Gao, Qing Xu), 2025 :
+TheAuthors developed aRemaining Useful Life prediction model forSiCMOSFETs using anIGWO -optimized LSTM network .
+Theoptimization improves learning accuracy andprevents premature convergence, enabling themodel tobetter track degradation patterns
+from electrical andthermal stress data obtained through power -cycling tests.The study shows thatAI-based temporal models canreliably
+estimate device aging using mission -profile parameters such ascurrent andtemperature variations .This work supports thefeasibility of
+implementing anembedded AIreliability monitoring platform forreal-time lifetime prediction ofwide -bandgap power semiconductors .
+1. Remaining Useful Lifetime Prediction Based onExtended Kalman Particle Filter forPower SiCMOSFETs ,WeiWu *,Yong
+Qian Gu,Mingkang Yu,Chongbing Gao andYong Chen, 2023 :
+This paper proposes aRemaining Useful Life (RUL) prediction method forSiC MOSFETs using anEnhanced Particle Filter
+(EPF) algorithm based ontheVds,on degradation parameter asafailure precursor .Acustom power -cycling testplatform isdeveloped to
+collect degradation data, andthree empirical Vds,on degradation models areanalyzed .The EPF algorithm solves theparticle degradation
+issue found inconventional Particle Filter methods, improving prediction reliability with limited data.Experimental results show the
+prediction error reduced from 20.5%(PF) to11.5%(EPF) using only 40%ofthedata.The work demonstrates thatmonitoring electrical
+degradation parameters caneffectively support accurate lifetime estimation ofwide -bandgap power devices inreal-time health monitoring
+systems .
+BLOCK 
+DIAGRAM
+WORK FLOW
+METHODOLOGY (WORKING)
+The methodology consists of six major stages:
+1. Stress Generation
+An adaptive stress generator produces controlled PWM switching signals through a gate driver circuit to operate the Power 
+Device Under Test (DUT) under accelerated stress conditions such as:
+● High temperature bias
+● Thermal cycling
+● High switching frequency
+● High current loading
+2. Real -Time Parameter Acquisition
+Multiple sensors measure electrical and thermal parameters:
+● Drain -source voltage
+● Switching current
+● Junction temperature
+● Switching energy
+METHODOLOGY (WORKING)
+3. Analog Signal Conditioning
+The sensor outputs pass through an Analog Front -End (AFE) consisting of:
+●Isolation amplifiers
+●Low-pass filters
+●Signal protection circuits
+4. Embedded Feature Extraction
+An embedded controller (ESP32 / STM32) performs real -time processing such as:
+●On-resistance drift calculation
+●Threshold voltage shift
+●Harmonic analysis
+●Thermal cycle counting
+●Switching loss estimation
+5. Machine Learning Based Lifetime Prediction
+A hybrid predictive engine based on XGBoost regression processes the extracted features and predicts:
+●Remaining Useful Life (RUL)
+●Health Index
+●Failure probability
+6. Closed Loop Adaptive Stress Control
+Based on predicted degradation:
+●Stress levels are automatically adjusted.
+●Testing conditions dynamically change to accelerate failure mechanisms.METHODOLOGY (WORKING)
+HARDWARE COMPONENTS 
+Block Components
+Power 
+DeviceSiC MOSFET / GaN HEMT / IGBT (prototype)
+Stress 
+GeneratorPWM controller + MOSFET driver
+Gate Driver IR2110 / UCC21520 / TLP250
+Sensors Hall current sensor, voltage divider, thermocouple
+Analog 
+Front EndOp-amp filters, protection circuits
+Controller ESP32 / STM32
+ADC ADS1115 (optional for higher precision)HARDWARE COMPONENTS 
+Block Components
+Power 
+SupplyIsolated DC -DC supply
+Load Power resistor / lamp load
+PCB Driver + sensing PCBMACHINE LEARNING MODEL
+Algorithm Choice :XGBoost Regression
+Why XGBoost? :
+Perfect forsimple numerical sensor data (like a
+spreadsheet oftemperatures andvoltages) .
+Lightweight enough torun onatiny, cheap
+computer (Raspberry Pi/Microcontroller) without
+needing theinternet .
+Input :Real-time data from thesensors (Rising
+temperature, changing electrical resistance) .
+Output :Health Index :A"Health Bar" from
+100%to0%.
+RUL (Remaining Useful Life) :Acountdown
+timer until thechip breaks .
+1.Explainability through Feature Importance .
+2.tabular telemetry data -DL<<<XG
+3.Edge AIsystem
+4.Handling Non-Linear Device Physics
+5.High Explainability (White -Box vs.Black -Box)
+EXPECTED OUTPUTS
+● Closed -Loop Accelerated Life Testing (ALT) 
+Prototype: A fully integrated Hardware -in-the-Loop 
+(HIL) system that dynamically adjusts switching stress 
+based on real -time AI feedback.
+● Edge -Native RUL Inference Engine: A lightweight, 
+deployable XGBoost model executing locally on the 
+microcontroller (ESP32/STM32), providing real -time 
+device Health Index (HI) without cloud latency.
+● Shift from Reactive to Deterministic Maintenance:
+Replacing outdated MTBF (Mean Time Between 
+Failures) statistics with individualized, real -time 
+prognostic warnings for Electric Vehicle (EV) inverters.● Drastic Reduction in Validation Cycles: Condensing 
+traditional, months -long statistical lifetime testing into 
+highly accelerated, data -driven stress profiles, 
+significantly reducing time -to-market for SiC 
+applications.
+● Live Telemetry & Predictive Maintenance 
+Dashboard: A comprehensive UI bridging hardware 
+physics and data science, visualizing drift, thermal 
+profiling, and the Remaining Useful Life countdown.BUSINESS MODEL CANVAS
+Faster Testing: Reduces 
+SiC chip testing from 
+months to days.
+Real -Time AI: Live 
+failure prediction (RUL) 
+instead of statistical 
+guessing.
+Cost -Effective: Replaces 
+massive lab testing 
+chambers with a compact, 
+embedded edge device.EV Manufacturers: 
+(e.g., Tata Motors, Tesla) 
+for inverter reliability.
+Semiconductor 
+Foundries: (e.g., 
+Wolfspeed, Infineon) for 
+faster R&D validation.
+Power Grid & Aerospace 
+Companies.
+Hardware Sales: Selling the physical testing machines to R&D labs.
+Software Licensing (B2B)
+Testing -as-a-Service (TaaS)Hardware prototype 
+fabrication (Circuit design 
+& sensors).
+AI model training 
+(XGBoost) and edge 
+deployment.
+Continuous data collection 
+and validation.
+Hardware: SiC devices, 
+embedded controllers, 
+PCBs.
+Software: AI training 
+datasetsInstitution: PSG Tech 
+Innovation Council (IIC) 
+& Faculty for 
+funding/guidance.
+Component Suppliers: 
+Texas Instruments, 
+STMicroelectronics for 
+chips.
+Industry Collaborators: 
+Local EV startups for beta 
+testing.
+BOM (Bill of Materials): Sensors, gate drivers, 
+SiC test units.
+R&D Costs: PCB printing, component frying 
+(burning chips on purpose).
+Deployment: Cloud computing costs for initial AI 
+model training.B2B Partnerships : Long -term 
+contracts with chip makers.
+Co-Development: Working 
+directly with EV engineers to 
+customize the AI.
+Technical Support: Ongoing 
+software updates for the ML 
+model.
+Direct B2B Sales to EV and 
+Power Industries.
+Academic/Research papers (to 
+prove our AI works).
+Tech Expos and IEEE 
+Engineering Conferences.ESTIMATED BUDGET
+Component Category Estimated Cost (₹)
+Power Device + Heat Sink 450 –900
+Gate Driver Circuit 250 –450
+Sensors (Voltage/Current/Temp) 500 –1000
+Analog Front End 100 –250
+Controller Board 350 –900
+External ADC 200 –400
+Load Components 150 –300
+PCB Fabrication 400 –900FUNDING NEEDS
+Minimum Prototype Funding
+Estimated funding required:
+₹40,000 –₹80,000
+Used for:
+● Advanced sensors
+● High temperature test setup
+● PCB fabrication
+● SiC device samples
+● Data acquisition tools
+Possible Funding Sources
+● Institute Innovation Council (IIC)
+● EDII Innovation Grants
+● DST Student Innovation Programs
+● Startup incubation programsLAB REQUIREMENTS
+Electronics testing lab equipped with:
+●DC power supply and load setup
+●oscilloscope and measurement instruments
+●temperature monitoring sensors
+●embedded development boards (STM32, Raspberry Pi)
+TECHNICAL SUPPORT NEEDS
+Technical guidance required from :
+Faculty Expertise           
+●Power Electronics
+●Embedded Systems
+Industry Support
+Possible collaboration areas:
+●Power semiconductor reliability
+●Wide bandgap device characterization
+●Accelerated life testing
+PROS AND CONS
+Pros /Advantages
+1.Real-Time Health Monitoring
+2.Predictive Maintenance
+3.Reduced Testing Time
+4.Compact Embedded System
+5.Closed -Loop Stress Control
+6.Cost Reduction inReliability Testing
+7.Improved Safety andReliability
+Cons / Limitations
+1. Model Training Requires Data
+2. Sensor and Measurement Accuracy
+3. Complexity of Implementation
+4. Limited Generalization
+5. Additional Hardware Cost
+6. Thermal and Electrical Noise IssuesAPPLICATIONS
+1.Electric Vehicles (EV) Power Electronics
+●Monitoring thehealth ofSiCMOSFETs inEVtraction inverters .
+●Predicting remaining useful life(RUL) ofpower modules before failure occurs
+2.Renewable Energy Power Converters
+●Reliability monitoring ofsolar inverter andwind turbine converters .
+●Predicting degradation caused bythermal cycling andhigh switching stress .
+3.Industrial Motor Drives
+●Health monitoring ofSiCpower modules invariable frequency drives (VFDs) .
+●Preventing sudden failures inindustrial automation systems .
+4.Smart Grid andPower Distribution Systems
+●Monitoring reliability ofsolid -state transformers andgridconverters .
+●Predicting faults inhigh-power switching devices used insmart grids .
+CONCLUSION
+● This project presents a compact embedded reliability evaluation system for monitoring the health of SiC wide 
+bandgap power semiconductor devices .
+● The system measures important degradation indicators such as electrical behavior, temperature variation, and 
+operating stress during device operation.
+● A machine learning model (XGBoost) is used to analyze these parameters and predict the Remaining Useful Life 
+(RUL) of the device.
+● The adaptive stress control mechanism forms a closed -loop system that improves reliability testing efficiency and 
+reduces testing time.
+● The proposed approach enables real-time health monitoring and predictive maintenance , which can improve the 
+reliability of electric vehicles, renewable energy converters, and industrial power electronics .
+● Overall, the system provides a cost-effective and practical solution for modern power semiconductor reliability 
+assessment .
+REFERENCE
+https ://scholar .google .co.in/citations?user=QZQ 33xkAAAAJ&hl=en&oi=sra
+https ://www .mdpi .com/ 2079 -9292 /10/3/324
+https ://share .google/RXfbq 4Y24LkwjvO 2c
